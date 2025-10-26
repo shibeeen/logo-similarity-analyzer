@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logo Similarity Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .upload-box {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .upload-box:hover {
+            border-color: #4facfe;
+            background: #f0f8ff;
+        }
+
+        .upload-box.dragover {
+            border-color: #4facfe;
+            background: #e6f3ff;
+            transform: scale(1.02);
+        }
+
+        .upload-box h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .file-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .preview-image {
+            max-width: 200px;
+            max-height: 200px;
+            margin: 15px auto;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            display: none;
+        }
+
+        .analyze-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 1.2em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 30px;
+        }
+
+        .analyze-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .results-section {
+            display: none;
+            text-align: center;
+        }
+
+        .similarity-score {
+            font-size: 4em;
+            font-weight: bold;
+            margin: 20px 0;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .similarity-description {
+            font-size: 1.2em;
+            color: #666;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #c62828;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4facfe;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .file-info {
+            font-size: 0.9em;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .upload-section {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .content {
+                padding: 20px;
+            }
+            
+            .similarity-score {
+                font-size: 3em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 Logo Similarity Analyzer</h1>
+            <p>Upload two logos to analyze their visual similarity using AI</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-section">
+                <div class="upload-box" id="uploadBox1">
+                    <h3>Logo 1</h3>
+                    <input type="file" id="logo1" class="file-input" accept="image/*">
+                    <label for="logo1" class="file-label">Choose Logo 1</label>
+                    <img id="preview1" class="preview-image" alt="Preview">
+                    <div id="fileInfo1" class="file-info"></div>
+                </div>
+
+                <div class="upload-box" id="uploadBox2">
+                    <h3>Logo 2</h3>
+                    <input type="file" id="logo2" class="file-input" accept="image/*">
+                    <label for="logo2" class="file-label">Choose Logo 2</label>
+                    <img id="preview2" class="preview-image" alt="Preview">
+                    <div id="fileInfo2" class="file-info"></div>
+                </div>
+            </div>
+
+            <button id="analyzeBtn" class="analyze-btn" disabled>
+                🔍 Analyze Similarity
+            </button>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Analyzing logos... This may take a few moments.</p>
+            </div>
+
+            <div class="results-section" id="resultsSection">
+                <div class="similarity-score" id="similarityScore">0%</div>
+                <div class="similarity-description" id="similarityDescription">
+                    Upload two logos to see their similarity score
+                </div>
+                <div class="chart-container">
+                    <canvas id="similarityChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let logo1File = null;
+        let logo2File = null;
+        let similarityChart = null;
+
+        // DOM elements
+        const logo1Input = document.getElementById('logo1');
+        const logo2Input = document.getElementById('logo2');
+        const preview1 = document.getElementById('preview1');
+        const preview2 = document.getElementById('preview2');
+        const fileInfo1 = document.getElementById('fileInfo1');
+        const fileInfo2 = document.getElementById('fileInfo2');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loading');
+        const resultsSection = document.getElementById('resultsSection');
+        const similarityScore = document.getElementById('similarityScore');
+        const similarityDescription = document.getElementById('similarityDescription');
+
+        // File input event listeners
+        logo1Input.addEventListener('change', (e) => handleFileSelect(e, 1));
+        logo2Input.addEventListener('change', (e) => handleFileSelect(e, 2));
+
+        // Drag and drop functionality
+        setupDragAndDrop('uploadBox1', logo1Input);
+        setupDragAndDrop('uploadBox2', logo2Input);
+
+        // Analyze button event listener
+        analyzeBtn.addEventListener('click', analyzeSimilarity);
+
+        function handleFileSelect(event, logoNumber) {
+            const file = event.target.files[0];
+            if (file) {
+                if (logoNumber === 1) {
+                    logo1File = file;
+                    displayPreview(file, preview1, fileInfo1);
+                } else {
+                    logo2File = file;
+                    displayPreview(file, preview2, fileInfo2);
+                }
+                updateAnalyzeButton();
+            }
+        }
+
+        function displayPreview(file, previewElement, infoElement) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewElement.src = e.target.result;
+                previewElement.style.display = 'block';
+                infoElement.textContent = `${file.name} (${formatFileSize(file.size)})`;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function setupDragAndDrop(uploadBoxId, fileInput) {
+            const uploadBox = document.getElementById(uploadBoxId);
+
+            uploadBox.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadBox.classList.add('dragover');
+            });
+
+            uploadBox.addEventListener('dragleave', () => {
+                uploadBox.classList.remove('dragover');
+            });
+
+            uploadBox.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadBox.classList.remove('dragover');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const file = files[0];
+                    if (file.type.startsWith('image/')) {
+                        fileInput.files = files;
+                        fileInput.dispatchEvent(new Event('change'));
+                    } else {
+                        alert('Please select an image file.');
+                    }
+                }
+            });
+        }
+
+        function updateAnalyzeButton() {
+            analyzeBtn.disabled = !(logo1File && logo2File);
+        }
+
+        async function analyzeSimilarity() {
+            if (!logo1File || !logo2File) {
+                alert('Please select both logo images.');
+                return;
+            }
+
+            // Show loading state
+            loading.style.display = 'block';
+            resultsSection.style.display = 'none';
+            analyzeBtn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('logo1', logo1File);
+                formData.append('logo2', logo2File);
+
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    displayResults(result);
+                } else {
+                    displayError(result.message);
+                }
+            } catch (error) {
+                displayError('Network error. Please try again.');
+                console.error('Error:', error);
+            } finally {
+                loading.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function displayResults(result) {
+            const percentage = result.similarity_percentage;
+            
+            similarityScore.textContent = `${percentage}%`;
+            similarityDescription.textContent = getSimilarityDescription(percentage);
+            
+            // Create or update chart
+            createSimilarityChart(percentage);
+            
+            resultsSection.style.display = 'block';
+        }
+
+        function getSimilarityDescription(percentage) {
+            if (percentage >= 90) return '🎯 Extremely similar logos!';
+            if (percentage >= 80) return '✨ Very similar logos';
+            if (percentage >= 70) return '👍 Quite similar logos';
+            if (percentage >= 60) return '📊 Moderately similar logos';
+            if (percentage >= 50) return '🤔 Somewhat similar logos';
+            if (percentage >= 40) return '📉 Low similarity';
+            if (percentage >= 30) return '🔍 Minimal similarity';
+            return '❌ Very different logos';
+        }
+
+        function createSimilarityChart(percentage) {
+            const ctx = document.getElementById('similarityChart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (similarityChart) {
+                similarityChart.destroy();
+            }
+
+            similarityChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Similarity', 'Difference'],
+                    datasets: [{
+                        data: [percentage, 100 - percentage],
+                        backgroundColor: [
+                            'rgba(79, 172, 254, 0.8)',
+                            'rgba(220, 220, 220, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(79, 172, 254, 1)',
+                            'rgba(220, 220, 220, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed.toFixed(1) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function displayError(message) {
+            resultsSection.innerHTML = `
+                <div class="error-message">
+                    <strong>Error:</strong> ${message}
+                </div>
+            `;
+            resultsSection.style.display = 'block';
+        }
+
+        // Initialize
+        updateAnalyzeButton();
+    </script>
+</body>
+</html>
